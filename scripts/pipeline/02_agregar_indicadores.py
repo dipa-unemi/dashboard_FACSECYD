@@ -24,13 +24,13 @@ import re
 
 import pandas as pd
 
-from comun import (CLAVE_DE, CLAVES, FACULTAD, MIN_BASE, catalogo_carreras, catalogo_modalidades, es_agregado, escribir_js, estado, filtro,
+from comun import (CLAVES, FACULTAD, MIN_BASE, catalogo_carreras, catalogo_modalidades, es_agregado, escribir_js, estado, filtro,
                    etiqueta_periodo, leer, orden_periodo, pct, por_carrera)
 
 beca = leer("becas")
 est = leer("estudiantes", ["clave", "inscripcion_id", "periodo", "periodo_codigo", "nivel", "grupo_socioeconomico"])
 tut = leer("tutorias")
-doc = leer("docentes", ["clave", "periodo", "periodo_codigo", "docente_id", "docente_carrera_pertenencia"])
+doc = leer("docentes", ["clave", "periodo", "periodo_codigo", "docente_id"])
 prod = leer("produccion")
 grad = leer("graduados")
 sest = leer("sat_est")
@@ -151,30 +151,13 @@ detalle["sat_serv"] = detalle_aspectos(serv, 4)
 PERIODO_SDOC = {475: "1S-2026"}
 sdoc["cod"] = sdoc.periodo_id.map(PERIODO_SDOC)
 assert sdoc.cod.notna().all(), f"satisfacción docente con periodo_id nuevo: {set(sdoc.periodo_id) - set(PERIODO_SDOC)}"
-# Cada docente cuenta solo en su carrera de PERTENENCIA, no en todas las carreras donde
-# dicta (Dirección, 2026-12-21): es el criterio del reporte de la encuesta. La pertenencia
-# sale de la planta del mismo periodo; quien pertenece a una carrera de otra facultad no
-# cuenta ni en la carrera ni en FACSECYD. La cobertura usa como denominador a los docentes
-# de la planta que pertenecen a la carrera.
-SIN_TILDE = str.maketrans("ÁÉÍÓÚáéíóú", "AEIOUaeiou")
-CLAVE_PERT = {sga.translate(SIN_TILDE): k for sga, k in CLAVE_DE.items()}
-docp = (doc[doc.periodo.isin(REGULARES)].dropna(subset=["docente_id"])
-        .assign(cod=lambda d: d.periodo.map(COD_DE),
-                clave=lambda d: d.docente_carrera_pertenencia.astype("string").str.strip().str.upper()
-                                 .str.translate(SIN_TILDE).map(CLAVE_PERT)))
-pert = docp.dropna(subset=["clave"]).drop_duplicates(["cod", "docente_id", "clave"])
-assert not pert.duplicated(["cod", "docente_id"]).any(), "un docente con dos carreras de pertenencia en el mismo periodo"
-PERT_DE = {(c, i): k for c, i, k in zip(pert.cod, pert.docente_id, pert.clave)}
-DOC_PERIODO = {(k, c): set(g.docente_id) for k, sub in por_carrera(pert) for c, g in sub.groupby("cod")}
-
-sdoc["clave"] = [PERT_DE.get((c, i)) for c, i in zip(sdoc.cod, sdoc.docente_id)]
-fuera = sdoc[sdoc.clave.isna()].docente_id.nunique()
-print(f"  Satisfacción docente: {fuera} docentes encuestados pertenecen a carreras de otra facultad y no cuentan.")
-# Quien dicta en varias carreras aparece una vez por carrera con las mismas respuestas.
-sdoc = sdoc[sdoc.clave.notna()].drop_duplicates(["cod", "docente_id", "pregunta_id"])
+docp = doc[doc.periodo.isin(REGULARES)].assign(cod=lambda d: d.periodo.map(COD_DE))
+DOC_PERIODO = {(k, c): set(g.docente_id.dropna()) for k, sub in por_carrera(docp) for c, g in sub.groupby("cod")}
 
 ind["sat_doc"], detalle["sat_doc"] = {}, {}
-for k, g in por_carrera(sdoc):
+for k, sub in por_carrera(sdoc):
+    # En la facultad, quien dicta en varias carreras responde una sola vez.
+    g = sub.drop_duplicates(["docente_id", "pregunta_id"]) if es_agregado(k) else sub
     s = []
     for c, h in g.groupby("cod"):
         univ = DOC_PERIODO.get((k, c), set())
