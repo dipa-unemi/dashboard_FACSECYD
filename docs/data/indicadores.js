@@ -391,7 +391,7 @@ window.FACS_INDICADORES = {
   },
   sat_doc: {
     vista: "grupos", dimension: "Grupos de interés", nombre: "Satisfacción docente",
-    definicion: "Porcentaje de respuestas de los docentes que califican con 4 o 5, en una escala de 1 a 5, las condiciones y el apoyo institucional para su labor académica.",
+    definicion: "Porcentaje de respuestas de los docentes que califican con 4 o 5, en una escala de 1 a 5, las condiciones y el apoyo institucional para su labor académica. Cada docente cuenta solo en la carrera a la que pertenece, aunque dicte clases en otras.",
     formula: "(Valoraciones de 4 y 5 / total de valoraciones) × 100",
     unidad: "%", sentido: "mayor", frecuencia: "Anual", fuente: "Encuesta integral de satisfacción docente (SGA)",
     responsable: "Dirección de Evaluación y Perfeccionamiento Académico", meta: null, lineaBase: null, tolerancia: 5, umbral: 1
